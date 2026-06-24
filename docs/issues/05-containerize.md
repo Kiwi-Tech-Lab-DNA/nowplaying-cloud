@@ -4,7 +4,9 @@
 `songrec`, and a fixture WAV recognizes **inside the running container**. The
 deploy-readiness gate — still **no actual deploy** in Phase 1.
 
-**Depends on:** 04 (the full app + e2e-local green on the host).
+**Depends on:** 04 (the full app + e2e-local green on the host) **and the Board 2 dev
+phase** (`docs/board2-dev-phase.md`) — Board 2 is built + e2e-green against the local
+service *before* the container/Traefik move. Deferred per that decision (2026-06-24).
 
 ## Build
 
