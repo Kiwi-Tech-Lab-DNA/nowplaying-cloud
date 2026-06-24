@@ -1,0 +1,232 @@
+{
+  "location": {
+    "accuracy": 0.01,
+    "altitude": 300.0,
+    "latitude": 45.0,
+    "longitude": 2.0
+  },
+  "matches": [
+    {
+      "frequencyskew": 0.00010740757,
+      "id": "432190849",
+      "offset": 39.968648437000006,
+      "timeskew": 0.00012242794
+    },
+    {
+      "frequencyskew": -0.00016111135,
+      "id": "297387861",
+      "offset": 40.005921875,
+      "timeskew": -0.00014102459
+    },
+    {
+      "frequencyskew": 0.0086557865,
+      "id": "337168357",
+      "offset": 40.554691406,
+      "timeskew": 0.008492708
+    },
+    {
+      "frequencyskew": 0.0005236864,
+      "id": "10530810",
+      "offset": 33.080320312000005,
+      "timeskew": 0.0007838011
+    },
+    {
+      "frequencyskew": 0.0017735958,
+      "id": "372391693",
+      "offset": 31.701007812,
+      "timeskew": 0.0016490221
+    },
+    {
+      "frequencyskew": -0.029089153,
+      "id": "269893424",
+      "offset": 50.520246093,
+      "timeskew": -0.03128469
+    }
+  ],
+  "tagid": "fc548074-aacf-4032-8645-7e94e36f7a58",
+  "timestamp": 4195308285,
+  "timezone": "Europe/Paris",
+  "track": {
+    "albumadamid": "1440783617",
+    "artists": [
+      {
+        "adamid": "112018",
+        "id": "42"
+      }
+    ],
+    "display": {
+      "actions": [
+        {
+          "name": "display:updateshazam",
+          "type": "webview",
+          "uri": "https://www.shazam.com/inapp/updatenow/10530810"
+        }
+      ]
+    },
+    "genres": {
+      "primary": "Rock"
+    },
+    "highlightsurls": {},
+    "hub": {
+      "actions": [
+        {
+          "id": "1440783625",
+          "name": "apple",
+          "type": "applemusicplay"
+        },
+        {
+          "name": "apple",
+          "type": "uri",
+          "uri": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/a6/53/1e/a6531efa-397c-eb73-ecab-9b2790c1471e/mzaf_7698442056504214822.plus.aac.ep.m4a"
+        }
+      ],
+      "displayname": "APPLE MUSIC",
+      "explicit": false,
+      "image": "https://images.shazam.com/static/icons/hub/android/v5/applemusic_{scalefactor}.png",
+      "options": [
+        {
+          "actions": [
+            {
+              "name": "hub:applemusic:deeplink",
+              "type": "intent",
+              "uri": "intent://music.apple.com/us/album/smells-like-teen-spirit/1440783617?i=1440783625&mttnagencyid=s2n&mttnsiteid=125115&mttn3pid=Apple-Shazam&mttnsub1=Shazam_android_am&mttnsub2=5348615A-616D-3235-3830-44754D6D5973&itscg=30201&app=music&itsct=Shazam_android_am#Intent;scheme=http;package=com.apple.android.music;action=android.intent.action.VIEW;end"
+            },
+            {
+              "id": "1440783625",
+              "name": "hub:applemusic:connect",
+              "type": "applemusicconnect",
+              "uri": "https://unsupported.shazam.com"
+            },
+            {
+              "name": "hub:applemusic:androidstore",
+              "type": "uri",
+              "uri": "https://play.google.com/store/apps/details?id=com.apple.android.music&referrer=utm_source=https%3A%2F%2Fmusic.apple.com%2Fsubscribe%3Fmttnagencyid%3Ds2n%26mttnsiteid%3D125115%26mttn3pid%3DApple-Shazam%26mttnsub1%3DShazam_android_am%26mttnsub2%3D5348615A-616D-3235-3830-44754D6D5973%26itscg%3D30201%26app%3Dmusic%26itsct%3DShazam_android_am"
+            }
+          ],
+          "beacondata": {
+            "providername": "applemusic",
+            "type": "open"
+          },
+          "caption": "OPEN",
+          "colouroverflowimage": false,
+          "image": "https://images.shazam.com/static/icons/hub/android/v5/overflow-open-option_{scalefactor}.png",
+          "listcaption": "Open in Apple Music",
+          "overflowimage": "https://images.shazam.com/static/icons/hub/android/v5/applemusic-overflow_{scalefactor}.png",
+          "providername": "applemusic",
+          "type": "open"
+        }
+      ],
+      "providers": [
+        {
+          "actions": [
+            {
+              "name": "hub:spotify:searchdeeplink",
+              "type": "uri",
+              "uri": "spotify:search:Smells%20Like%20Teen%20Spirit%20Nirvana"
+            }
+          ],
+          "caption": "Open in Spotify",
+          "images": {
+            "default": "https://images.shazam.com/static/icons/hub/android/v5/spotify_{scalefactor}.png",
+            "overflow": "https://images.shazam.com/static/icons/hub/android/v5/spotify-overflow_{scalefactor}.png"
+          },
+          "type": "SPOTIFY"
+        },
+        {
+          "actions": [
+            {
+              "name": "hub:youtubemusic:androiddeeplink",
+              "type": "uri",
+              "uri": "https://music.youtube.com/search?q=Smells+Like+Teen+Spirit+Nirvana&feature=shazam"
+            }
+          ],
+          "caption": "Open in YouTube Music",
+          "images": {
+            "default": "https://images.shazam.com/static/icons/hub/android/v5/youtubemusic_{scalefactor}.png",
+            "overflow": "https://images.shazam.com/static/icons/hub/android/v5/youtubemusic-overflow_{scalefactor}.png"
+          },
+          "type": "YOUTUBEMUSIC"
+        },
+        {
+          "actions": [
+            {
+              "name": "hub:deezer:searchdeeplink",
+              "type": "uri",
+              "uri": "deezer-query://www.deezer.com/play?query=%7Btrack%3A%27Smells+Like+Teen+Spirit%27%20artist%3A%27Nirvana%27%7D"
+            }
+          ],
+          "caption": "Open in Deezer",
+          "images": {
+            "default": "https://images.shazam.com/static/icons/hub/android/v5/deezer_{scalefactor}.png",
+            "overflow": "https://images.shazam.com/static/icons/hub/android/v5/deezer-overflow_{scalefactor}.png"
+          },
+          "type": "DEEZER"
+        }
+      ],
+      "type": "APPLEMUSIC"
+    },
+    "images": {
+      "background": "https://is1-ssl.mzstatic.com/image/thumb/Features115/v4/55/2b/13/552b1389-341f-f54a-478f-3908629d2740/mza_3521856525663275523.png/800x800cc.jpg",
+      "coverart": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/95/fd/b9/95fdb9b2-6d2b-92a6-97f2-51c1a6d77f1a/00602527874609.rgb.jpg/400x400cc.jpg",
+      "coverarthq": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/95/fd/b9/95fdb9b2-6d2b-92a6-97f2-51c1a6d77f1a/00602527874609.rgb.jpg/400x400cc.jpg",
+      "joecolor": "b:006783p:68e2f8s:38d6f9t:53cae1q:2dc0e2"
+    },
+    "isrc": "USGF19942501",
+    "key": "10530810",
+    "layout": "5",
+    "relatedtracksurl": "https://cdn.shazam.com/shazam/v3/en/US/android/-/tracks/track-similarities-id-10530810?startFrom=0&pageSize=20&connected=",
+    "sections": [
+      {
+        "metadata": [
+          {
+            "text": "Nevermind",
+            "title": "Album"
+          },
+          {
+            "text": "Geffen",
+            "title": "Label"
+          },
+          {
+            "text": "1991",
+            "title": "Released"
+          }
+        ],
+        "metapages": [
+          {
+            "caption": "Nirvana",
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Features115/v4/55/2b/13/552b1389-341f-f54a-478f-3908629d2740/mza_3521856525663275523.png/800x800cc.jpg"
+          },
+          {
+            "caption": "Smells Like Teen Spirit",
+            "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/95/fd/b9/95fdb9b2-6d2b-92a6-97f2-51c1a6d77f1a/00602527874609.rgb.jpg/400x400cc.jpg"
+          }
+        ],
+        "tabname": "Song",
+        "type": "SONG"
+      },
+      {
+        "tabname": "Related",
+        "type": "RELATED",
+        "url": "https://cdn.shazam.com/shazam/v3/en/US/android/-/tracks/track-similarities-id-10530810?startFrom=0&pageSize=20&connected="
+      }
+    ],
+    "share": {
+      "avatar": "https://is1-ssl.mzstatic.com/image/thumb/Features115/v4/55/2b/13/552b1389-341f-f54a-478f-3908629d2740/mza_3521856525663275523.png/800x800cc.jpg",
+      "href": "https://www.shazam.com/track/10530810/smells-like-teen-spirit",
+      "html": "https://www.shazam.com/snippets/email-share/10530810?lang=en&country=US",
+      "image": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/95/fd/b9/95fdb9b2-6d2b-92a6-97f2-51c1a6d77f1a/00602527874609.rgb.jpg/400x400cc.jpg",
+      "snapchat": "https://www.shazam.com/partner/sc/track/10530810",
+      "subject": "Smells Like Teen Spirit - Nirvana",
+      "text": "Smells Like Teen Spirit by Nirvana",
+      "twitter": "I used @Shazam to discover Smells Like Teen Spirit by Nirvana."
+    },
+    "subtitle": "Nirvana",
+    "title": "Smells Like Teen Spirit",
+    "type": "MUSIC",
+    "url": "https://www.shazam.com/track/10530810/smells-like-teen-spirit",
+    "urlparams": {
+      "{trackartist}": "Nirvana",
+      "{tracktitle}": "Smells+Like+Teen+Spirit"
+    }
+  }
+}

@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Recognition\CloudinaryUrlBuilder;
+use App\Recognition\ProgressCalculator;
+use App\Recognition\RecentPlaysStore;
+use App\Recognition\StateDeriver;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * GET /nowplaying — Board 2's whole read path (design §3.2). Everything is
+ * derived server-side: state (§4), a server-relative position_s, a Cloudinary
+ * cover_url, and the recent[] mosaic. The board renders it dumb.
+ */
+class NowPlayingController
+{
+    public function __construct(
+        private readonly StateDeriver $deriver,
+        private readonly ProgressCalculator $progress,
+        private readonly RecentPlaysStore $recentPlays,
+        private readonly CloudinaryUrlBuilder $covers,
+    ) {}
+
+    public function __invoke(Request $request): JsonResponse
+    {
+        $device = $request->user();
+        $now = now();
+        $track = $device->current_track;
+
+        $state = $this->deriver->derive(
+            currentTrack: $track,
+            lastIngestAt: $device->last_ingest_at,
+            missCount: $device->miss_count,
+            now: $now,
+            freshnessTimeout: (int) config('nowplaying.freshness_timeout'),
+            idleAfter: (int) config('nowplaying.idle_after'),
+        );
+
+        // Base shape — track fields null unless playing (the contract).
+        $response = [
+            'state' => $state,
+            'track_id' => null,
+            'title' => null,
+            'artist' => null,
+            'album' => null,
+            'cover_url' => null,
+            'duration_s' => null,
+            'position_s' => null,
+            'lyrics_available' => false,
+            'recent' => [],
+        ];
+
+        if ($state === StateDeriver::PLAYING) {
+            $duration = null; // filled by the metadata worker in slice 04
+            $elapsed = (float) $device->last_ingest_at->diffInSeconds($now, absolute: true);
+            $position = $this->progress->livePosition(
+                offset: isset($track['offset']) ? (float) $track['offset'] : 0.0,
+                duration: $duration,
+                elapsed: $elapsed,
+            );
+
+            $response['track_id'] = $track['track_id'] ?? null;
+            $response['title'] = $track['title'] ?? null;
+            $response['artist'] = $track['artist'] ?? null;
+            $response['album'] = $track['album'] ?? null;
+            $response['cover_url'] = $this->covers->build($track['cover_source_url'] ?? null, CloudinaryUrlBuilder::CARD);
+            $response['duration_s'] = $duration;
+            $response['position_s'] = round($position, 1);
+        }
+
+        // The mosaic backs idle; on playing it drops the now-playing top tile.
+        if ($state !== StateDeriver::SETUP) {
+            $nowInfo = $state === StateDeriver::PLAYING ? $track : null;
+            $response['recent'] = array_map(fn ($tile) => [
+                'id' => $tile->apple_id,
+                'cover_url' => $this->covers->build($tile->cover_source_url, CloudinaryUrlBuilder::TILE),
+            ], $this->recentPlays->mosaic($device, $nowInfo));
+        }
+
+        return response()->json($response);
+    }
+}

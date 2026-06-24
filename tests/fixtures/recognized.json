@@ -1,0 +1,18 @@
+{
+  "matches": [{ "id": "x", "offset": 42.5, "timeskew": 0.0 }],
+  "track": {
+    "title": "Get Lucky",
+    "subtitle": "Daft Punk",
+    "url": "https://www.shazam.com/track/...",
+    "images": { "coverart": "http://art/lo.jpg", "coverarthq": "http://art/hi.jpg" },
+    "hub": { "actions": [{ "type": "applemusicplay", "id": 697194953 }] },
+    "sections": [
+      {
+        "metadata": [
+          { "title": "Album", "text": "Random Access Memories" },
+          { "title": "Released", "text": "2013" }
+        ]
+      }
+    ]
+  }
+}

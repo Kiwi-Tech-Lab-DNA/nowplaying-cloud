@@ -1,0 +1,21 @@
+<?php
+
+use App\Http\Controllers\IngestController;
+use App\Http\Controllers\NowPlayingController;
+use Illuminate\Support\Facades\Route;
+
+// Public health check for Traefik / fleet (design doc §3.5). No auth.
+Route::get('/health', fn () => [
+    'status' => 'ok',
+    'min_supported_version' => '1.0.0',
+]);
+
+// Every other route requires a valid device Bearer token. The token resolves
+// to the Device (tenant) via $request->user().
+Route::middleware('auth:sanctum')->group(function () {
+    // Board 1 uploads a mic window; recognized inline (slice 02).
+    Route::post('/ingest', IngestController::class);
+
+    // Board 2's read path: state, position, cover, recent mosaic (slice 03).
+    Route::get('/nowplaying', NowPlayingController::class);
+});
