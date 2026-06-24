@@ -25,6 +25,12 @@ return [
     // Path to the songrec binary (overridable for odd container layouts).
     'songrec_bin' => env('NP_SONGREC_BIN', 'songrec'),
 
+    // Best-effort timeouts (seconds) for the metadata worker's vendor calls.
+    // iTunes is on the duration/tracklist path; lyrics (NetEase/LRCLIB) is slow
+    // and flaky but nothing waits on it, so it gets a generous window.
+    'itunes_timeout' => (int) env('NP_ITUNES_TIMEOUT', 4),
+    'lyrics_timeout' => (int) env('NP_LYRICS_TIMEOUT', 10),
+
     /*
     |--------------------------------------------------------------------------
     | Cover art (Cloudinary) — read in a later slice

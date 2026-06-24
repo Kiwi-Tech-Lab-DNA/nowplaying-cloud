@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\IngestController;
+use App\Http\Controllers\LyricsController;
 use App\Http\Controllers\NowPlayingController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,4 +20,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Board 2's read path: state, position, cover, recent mosaic (slice 03).
     Route::get('/nowplaying', NowPlayingController::class);
+
+    // Tap-a-cover album detail; raw lyrics on track change (slice 04).
+    Route::get('/album/{id}', AlbumController::class);
+    Route::get('/lyrics', LyricsController::class);
 });

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\FetchTrackMetadata;
 use App\Recognition\RecentPlaysStore;
 use App\Recognition\RecognitionParser;
 use App\Recognition\SongrecClient;
@@ -56,6 +57,15 @@ class IngestController
 
         // Remember the album on the device's idle mosaic ring (slice 03).
         $this->recentPlays->record($device, $track);
+
+        // Resolve duration / tracklist / lyrics off the request path (design §5).
+        FetchTrackMetadata::dispatch(
+            trackId: $track->trackId(),
+            appleId: $track->appleId,
+            artist: $track->artist,
+            title: $track->title,
+            album: $track->album,
+        );
 
         return response()->json([
             'matched' => true,

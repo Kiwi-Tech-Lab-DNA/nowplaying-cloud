@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Track;
 use App\Recognition\CloudinaryUrlBuilder;
 use App\Recognition\ProgressCalculator;
 use App\Recognition\RecentPlaysStore;
@@ -53,7 +54,11 @@ class NowPlayingController
         ];
 
         if ($state === StateDeriver::PLAYING) {
-            $duration = null; // filled by the metadata worker in slice 04
+            // Duration + lyrics availability come from the fleet-wide `tracks`
+            // cache the metadata worker fills (design §5); null/false until it lands.
+            $meta = Track::find($track['track_id'] ?? null);
+            $duration = $meta?->duration_s !== null ? (float) $meta->duration_s : null;
+
             $elapsed = (float) $device->last_ingest_at->diffInSeconds($now, absolute: true);
             $position = $this->progress->livePosition(
                 offset: isset($track['offset']) ? (float) $track['offset'] : 0.0,
@@ -66,8 +71,9 @@ class NowPlayingController
             $response['artist'] = $track['artist'] ?? null;
             $response['album'] = $track['album'] ?? null;
             $response['cover_url'] = $this->covers->build($track['cover_source_url'] ?? null, CloudinaryUrlBuilder::CARD);
-            $response['duration_s'] = $duration;
+            $response['duration_s'] = $meta?->duration_s;
             $response['position_s'] = round($position, 1);
+            $response['lyrics_available'] = $meta !== null && $meta->lyrics !== null;
         }
 
         // The mosaic backs idle; on playing it drops the now-playing top tile.
