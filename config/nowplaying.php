@@ -39,9 +39,16 @@ return [
 
     'cloudinary' => [
         'cloud_name' => env('NP_CLOUDINARY_CLOUD_NAME'),
-        // Cloudinary transform strings for the card (detail) and tile (mosaic).
-        'card_transform' => env('NP_CLOUDINARY_CARD_TRANSFORM', 'w_600,h_600,c_fill,f_auto,q_auto'),
-        'tile_transform' => env('NP_CLOUDINARY_TILE_TRANSFORM', 'w_300,h_300,c_fill,f_auto,q_auto'),
+        // Cloudinary transform strings for the card (detail) and tile (mosaic). Two board
+        // constraints are baked in here:
+        //  - Card output is 2x Board 2's COVER_DISP_MAX (400 px): the board's JPEGDEC is only
+        //    correct on the HALF-scale path (800 -> 400). A source <= the 400 cap decodes at
+        //    full scale and renders a corner-only frame, so keep card output comfortably above.
+        //  - fl_progressive:none forces a BASELINE JPEG. JPEGDEC can't decode progressive
+        //    JPEGs (Cloudinary's default) — it renders only the coarse DC scan => blurry.
+        // f_auto stays literal: the board rewrites it to f_jpg per-fetch (JPEGDEC can't read WebP).
+        'card_transform' => env('NP_CLOUDINARY_CARD_TRANSFORM', 'w_800,h_800,c_fill,f_auto,q_auto,fl_progressive:none'),
+        'tile_transform' => env('NP_CLOUDINARY_TILE_TRANSFORM', 'w_300,h_300,c_fill,f_auto,q_auto,fl_progressive:none'),
     ],
 
 ];

@@ -44,7 +44,19 @@ class CloudinaryUrlBuilder
             'https://res.cloudinary.com/%s/image/fetch/%s/%s',
             $this->cloudName,
             $transform,
-            $sourceUrl,
+            $this->highResSource($sourceUrl),
         );
+    }
+
+    /**
+     * Apple art URLs end in a `{W}x{H}{crop}.jpg` size segment (e.g. `400x400cc.jpg`,
+     * `100x100bb.jpg`) — whatever size songrec/iTunes happened to hand us. Normalize that
+     * up to a high-res original so Cloudinary downscales (sharp) to the card/tile transform
+     * instead of upscaling a small source (soft). The numeric `NxN` token is unique to the
+     * size segment in these URLs, so a plain swap is safe.
+     */
+    private function highResSource(string $sourceUrl): string
+    {
+        return preg_replace('/\d+x\d+(?=[a-z]*\.(jpg|jpeg|png)\b)/i', '800x800', $sourceUrl) ?? $sourceUrl;
     }
 }
