@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Device;
 use App\Models\DeviceEvent;
 use App\Models\Track;
+use App\Recognition\AlbumLibrary;
 use App\Recognition\CloudinaryUrlBuilder;
 use App\Recognition\LyricsFormatter;
 use App\Recognition\ProgressCalculator;
@@ -28,6 +29,7 @@ class DashboardController
         private readonly ProgressCalculator $progress,
         private readonly CloudinaryUrlBuilder $covers,
         private readonly LyricsFormatter $lyrics,
+        private readonly AlbumLibrary $albums,
     ) {}
 
     public function index(): View
@@ -58,12 +60,34 @@ class DashboardController
         return view('dashboard-device', ['device' => $device]);
     }
 
-    /** Decoded stored lyrics for one track — lazy-loaded by the detail view on click. */
-    public function trackLyrics(Track $track): JsonResponse
+    /**
+     * Everything saved for one track — lazy-loaded by the detail view on click:
+     * stored metadata (duration/lyrics), plus the fleet-cached album tracklist.
+     * The tracklist is a pure cache read off the persisted `collection_id` (no
+     * iTunes call); the current track is flagged so the operator can spot it.
+     */
+    public function trackDetail(Track $track): JsonResponse
     {
+        $album = $track->collection_id !== null
+            ? $this->albums->forCollection($track->collection_id)
+            : null;
+
         return response()->json([
             'track_id' => $track->apple_id,
+            'duration_s' => $track->duration_s,
             'source' => $track->lyrics_source,
+            'fetched_ago_s' => $track->fetched_at ? (int) $track->fetched_at->diffInSeconds(now(), absolute: true) : null,
+            'album' => $album ? [
+                'title' => $album['title'],
+                'artist' => $album['artist'],
+                'cover_url' => $this->covers->build($album['cover_source_url'], CloudinaryUrlBuilder::CARD),
+                'tracks' => collect($album['tracks'])->map(fn ($t) => [
+                    'num' => $t['num'] ?? null,
+                    'title' => $t['title'] ?? null,
+                    'duration_s' => isset($t['millis']) ? intdiv((int) $t['millis'], 1000) : null,
+                    'current' => isset($t['track_id']) && (string) $t['track_id'] === $track->apple_id,
+                ])->all(),
+            ] : null,
             'lines' => $track->lyrics !== null ? $this->lyrics->toLines($track->lyrics, $track->lyrics_source) : [],
         ]);
     }

@@ -58,6 +58,14 @@
         .lm-title { font-weight: 600; font-size: 15px; }
         .lm-body { padding: 16px 18px; line-height: 1.7; font-size: 14px; }
         .lm-body .gap { height: 12px; }
+        .lm-meta { font-size: 12px; margin-bottom: 12px; }
+        .lm-section { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #8b93a4;
+            font-weight: 600; margin: 16px 0 8px; border-top: 1px solid #1f2632; padding-top: 12px; }
+        .trk { display: flex; gap: 10px; padding: 3px 0; }
+        .trk .tn { width: 22px; text-align: right; color: #4b5563; }
+        .trk .tt { flex: 1; }
+        .trk.cur { color: #6ea8fe; font-weight: 600; }
+        .trk.cur .tn { color: #6ea8fe; }
     </style>
 </head>
 <body>
@@ -110,6 +118,7 @@
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         const fmtAgo = s => s == null ? '—' : s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : Math.floor(s / 3600) + 'h';
         const ms = v => v == null ? '—' : v >= 1000 ? (v / 1000).toFixed(1) + 's' : v + 'ms';
+        const mmss = s => s == null ? '—' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 
         const EV = {
             'ingest.match':   { lbl: 'match',     dot: '🟢' },
@@ -161,12 +170,13 @@
 
             document.getElementById('albums').innerHTML = data.albums.length
                 ? data.albums.map(a => {
-                    const canView = a.lyrics && a.track_id;
-                    const lyrCell = canView
-                        ? `<span class="ok">✓</span> <span class="dim">${esc(a.lyrics_source || '')}</span> <span class="arrow">›</span>`
-                        : a.lyrics ? '<span class="ok">✓</span>' : '<span class="dim">—</span>';
+                    const canView = !!a.track_id; // enrichment row exists → tracklist + metadata
+                    const lyr = a.lyrics
+                        ? `<span class="ok">✓</span> <span class="dim">${esc(a.lyrics_source || '')}</span>`
+                        : '<span class="dim">—</span>';
+                    const lyrCell = canView ? `${lyr} <span class="arrow">›</span>` : lyr;
                     const attrs = canView
-                        ? `class="clickable" data-lyr="${encodeURIComponent(a.track_id)}" data-title="${esc(a.title)}" data-artist="${esc(a.artist)}" data-src="${esc(a.lyrics_source || '')}"`
+                        ? `class="clickable" data-id="${encodeURIComponent(a.track_id)}" data-title="${esc(a.title)}" data-artist="${esc(a.artist)}"`
                         : '';
                     return `<tr ${attrs}>
                         <td>${a.cover_url ? `<img src="${a.cover_url}" alt="">` : ''}</td>
@@ -199,30 +209,52 @@
             return Math.max(0, Math.round((new Date(nowIso) - new Date(iso)) / 1000));
         }
 
-        // Lyrics modal — lazy-fetched on row click so the 2s poll stays light.
-        async function openLyrics(trackId, title, artist, src) {
+        // Track detail modal — metadata + tracklist + lyrics, lazy-fetched on row
+        // click so the 2s poll stays light. Tracklist is a cache read (no iTunes call).
+        async function openDetail(trackId, title, artist) {
             const m = document.getElementById('lyricsModal');
             m.querySelector('.lm-title').textContent = title || '—';
             m.querySelector('.lm-sub').textContent = artist || '';
-            m.querySelector('.lm-src').textContent = src || '';
+            m.querySelector('.lm-src').textContent = '';
             m.querySelector('.lm-body').innerHTML = '<div class="dim">loading…</div>';
             m.classList.add('open');
             try {
-                const r = await fetch(`/dashboard/track/${encodeURIComponent(trackId)}/lyrics`, { headers: { 'Accept': 'application/json' } });
+                const r = await fetch(`/dashboard/track/${encodeURIComponent(trackId)}/detail`, { headers: { 'Accept': 'application/json' } });
                 if (r.status === 401 || r.status === 419) { location.href = '/login'; return; }
-                if (!r.ok) { m.querySelector('.lm-body').innerHTML = '<div class="no">Lyrics not found.</div>'; return; }
+                if (!r.ok) { m.querySelector('.lm-body').innerHTML = '<div class="no">Not found.</div>'; return; }
                 const d = await r.json();
                 m.querySelector('.lm-src').textContent = d.source || '';
-                m.querySelector('.lm-body').innerHTML = d.lines.length
+
+                const meta = [
+                    d.duration_s != null ? `Duration ${mmss(d.duration_s)}` : null,
+                    d.source ? `Lyrics: ${esc(d.source)}` : 'No lyrics',
+                    d.fetched_ago_s != null ? `enriched ${fmtAgo(d.fetched_ago_s)} ago` : null,
+                ].filter(Boolean).join(' · ');
+                let html = `<div class="lm-meta">${meta}</div>`;
+
+                if (d.album && d.album.tracks.length) {
+                    html += `<div class="lm-section">Tracklist · ${esc(d.album.title || '')}</div>`;
+                    html += d.album.tracks.map(t => `<div class="trk${t.current ? ' cur' : ''}">
+                        <span class="tn">${t.num ?? ''}</span>
+                        <span class="tt">${esc(t.title)}</span>
+                        <span class="td dim">${t.duration_s != null ? mmss(t.duration_s) : ''}</span></div>`).join('');
+                } else {
+                    html += '<div class="lm-section">Tracklist</div><div class="dim">Unavailable.</div>';
+                }
+
+                html += '<div class="lm-section">Lyrics</div>';
+                html += d.lines.length
                     ? d.lines.map(l => l === '' ? '<div class="gap"></div>' : `<div>${esc(l)}</div>`).join('')
-                    : '<div class="dim">(empty)</div>';
+                    : '<div class="dim">(none saved)</div>';
+
+                m.querySelector('.lm-body').innerHTML = html;
             } catch (e) { m.querySelector('.lm-body').innerHTML = '<div class="no">Failed to load.</div>'; }
         }
         function closeLyrics() { document.getElementById('lyricsModal').classList.remove('open'); }
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLyrics(); });
         document.addEventListener('click', e => {
             const row = e.target.closest('tr.clickable');
-            if (row) openLyrics(decodeURIComponent(row.dataset.lyr), row.dataset.title, row.dataset.artist, row.dataset.src);
+            if (row) openDetail(decodeURIComponent(row.dataset.id), row.dataset.title, row.dataset.artist);
         });
 
         tick();

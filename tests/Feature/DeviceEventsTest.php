@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Album;
 use App\Models\DeviceEvent;
+use App\Models\Track;
 use App\Models\User;
 use Illuminate\Support\Facades\Config;
 
@@ -63,6 +65,37 @@ it('computes ingest + vendor aggregates on the deviceData endpoint', function ()
         ->and($body['ingest']['misses'])->toBe(1)
         ->and($body['ingest']['match_rate'])->toBe(67)          // 2/3
         ->and($body['ingest']['avg_recognize_ms'])->toBe(1500); // (1000+2000+1500)/3
+});
+
+it('serves a track detail with the cached tracklist and flags the current track', function () {
+    [$device] = deviceWithToken();
+    Track::create(['apple_id' => '1440857789', 'collection_id' => '1440857781', 'duration_s' => 248,
+        'lyrics' => '[00:12.30]Like the legend', 'lyrics_source' => 'netease_yrc', 'fetched_at' => now()]);
+    Album::create(['collection_id' => '1440857781', 'title' => 'Random Access Memories', 'artist' => 'Daft Punk',
+        'cover_source_url' => 'https://example/art.jpg', 'fetched_at' => now(), 'payload' => [
+            ['num' => 1, 'title' => 'Give Life Back to Music', 'millis' => 200000, 'track_id' => 1440857782],
+            ['num' => 2, 'title' => 'Get Lucky', 'millis' => 248000, 'track_id' => 1440857789],
+        ]]);
+
+    $this->actingAs(User::factory()->create());
+    $body = $this->getJson('/dashboard/track/1440857789/detail')->assertOk()->json();
+
+    expect($body['duration_s'])->toBe(248)
+        ->and($body['source'])->toBe('netease_yrc')
+        ->and($body['album']['title'])->toBe('Random Access Memories')
+        ->and($body['album']['tracks'])->toHaveCount(2)
+        ->and($body['album']['tracks'][1])->toMatchArray(['num' => 2, 'duration_s' => 248, 'current' => true])
+        ->and($body['album']['tracks'][0]['current'])->toBeFalse()
+        ->and($body['lines'])->not->toBeEmpty();
+});
+
+it('serves a track detail with no album when the mapping is absent', function () {
+    [$device] = deviceWithToken();
+    Track::create(['apple_id' => 'syn_x', 'duration_s' => 100, 'fetched_at' => now()]);
+
+    $this->actingAs(User::factory()->create());
+    $this->getJson('/dashboard/track/syn_x/detail')->assertOk()
+        ->assertJson(['duration_s' => 100, 'album' => null, 'lines' => []]);
 });
 
 it('guards the dashboard endpoints behind auth', function () {
