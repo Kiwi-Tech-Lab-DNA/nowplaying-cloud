@@ -13,16 +13,20 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // API-only service: there is no `login` route. The default builder
-        // points guest redirects at `route('login')`, which 500s an
-        // unauthenticated request from boards that don't send `Accept: json`.
-        // Drop the redirect so the AuthenticationException renders as 401 JSON.
-        $middleware->redirectGuestsTo(null);
+        // Boards hit api/* and don't send `Accept: json` — return null so guests
+        // render as 401 JSON instead of redirecting at a non-JSON board. The web
+        // dashboard (auth-guarded) DOES have a login page, so send its guests there.
+        $middleware->redirectGuestsTo(
+            fn (Request $request) => $request->is('api/*') ? null : route('login')
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // The ESP32 boards may not send `Accept: application/json`; render all
-        // api/* exceptions (incl. the 401 above) as JSON regardless.
+        // api/* exceptions (incl. the 401 above) as JSON regardless. Also honor a
+        // real `Accept: json` so the dashboard's XHR poll gets a 401 (and redirects
+        // itself to /login) instead of the login HTML — while browser page loads
+        // (Accept: text/html) still take the redirect.
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*'),
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
     })->create();
