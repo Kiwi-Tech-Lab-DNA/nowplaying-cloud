@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Album;
+use App\Models\Track;
 use Illuminate\Support\Facades\Config;
 
 beforeEach(function () {
@@ -75,6 +76,29 @@ it('caches the album fleet-wide so a second device reads it without a refetch', 
     $body = $this->getJson('/api/album/1440857789', $h2)->assertOk()->json();
     expect($body['tracks'])->toHaveCount(3)
         ->and(collect($body['tracks'])->pluck('heard')->every(fn ($h) => $h === false))->toBeTrue();
+});
+
+it('skips the iTunes resolve when the track→album mapping is already cached', function () {
+    [$device, $headers] = deviceWithToken();
+    seedTile($device, '1440857789', [['apple_id' => '1440857789', 'title' => 'Get Lucky']]);
+
+    // The metadata worker has already resolved + cached this track's album.
+    Track::create(['apple_id' => '1440857789', 'collection_id' => '1440857781']);
+    $ram = ramAlbum();
+    Album::create([
+        'collection_id' => '1440857781',
+        'title' => $ram['title'],
+        'artist' => $ram['artist'],
+        'cover_source_url' => $ram['cover_source_url'],
+        'payload' => $ram['tracks'],
+        'fetched_at' => now(),
+    ]);
+
+    $body = $this->getJson('/api/album/1440857789', $headers)->assertOk()->json();
+
+    expect($body['title'])->toBe('Random Access Memories')
+        ->and($body['tracks'])->toHaveCount(3)
+        ->and(fakeItunes()->resolveCalls)->toBe(0); // pure cache read — no per-tap iTunes call
 });
 
 it('returns an empty tracklist when the album is unresolvable', function () {

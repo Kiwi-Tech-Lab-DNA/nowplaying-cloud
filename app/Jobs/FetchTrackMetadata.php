@@ -40,13 +40,15 @@ class FetchTrackMetadata implements ShouldQueue
     {
         $duration = $this->attempt('duration', fn () => $itunes->lookupDuration($this->appleId, $this->artist, $this->title));
 
-        // Pre-warm the fleet-wide album cache (`/album` reads it). The payload is
-        // the product; we don't need its return value here.
-        $this->attempt('tracklist', fn () => $albums->forTrack($this->appleId, $this->artist, $this->title));
+        // Pre-warm the fleet-wide album cache (`/album` reads it) and keep the
+        // resolved `collectionId` — persisting it lets `/album` taps skip the
+        // per-tap iTunes resolve and read `forCollection()` straight from cache.
+        $album = $this->attempt('tracklist', fn () => $albums->forTrack($this->appleId, $this->artist, $this->title));
 
         $lyricsResult = $this->attempt('lyrics', fn () => $lyrics->lookup($this->artist, $this->title, $this->album, $duration));
 
         Track::updateOrCreate(['apple_id' => $this->trackId], [
+            'collection_id' => $album['collection_id'] ?? null,
             'duration_s' => $duration,
             'lyrics' => $lyricsResult['lyrics'] ?? null,
             'lyrics_source' => $lyricsResult['source'] ?? null,

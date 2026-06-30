@@ -20,7 +20,7 @@ class Track extends Model
     protected $keyType = 'string';
 
     protected $fillable = [
-        'apple_id', 'duration_s', 'lyrics', 'lyrics_source', 'fetched_at',
+        'apple_id', 'collection_id', 'duration_s', 'lyrics', 'lyrics_source', 'fetched_at',
     ];
 
     protected function casts(): array

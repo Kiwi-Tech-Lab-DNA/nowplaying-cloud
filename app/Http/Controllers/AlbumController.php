@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Recognition\AlbumLibrary;
 use App\Recognition\CloudinaryUrlBuilder;
+use App\Models\Track;
 use App\Recognition\TracklistParser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +31,14 @@ class AlbumController
         // feed the album resolve fallback, and its `heard` list drives highlighting.
         $tile = $device->recentPlays()->where('apple_id', $id)->first();
 
-        $album = $this->albums->forTrack($id, $tile?->artist, $tile?->title);
+        // The metadata worker already resolved this track's album; reading the
+        // cached `collection_id` skips the per-tap iTunes resolve. Fall back to
+        // `forTrack` only when the mapping isn't there yet (worker still in flight).
+        $collectionId = Track::find($id)?->collection_id;
+
+        $album = $collectionId !== null
+            ? $this->albums->forCollection($collectionId)
+            : $this->albums->forTrack($id, $tile?->artist, $tile?->title);
 
         if ($album === null) {
             return response()->json([

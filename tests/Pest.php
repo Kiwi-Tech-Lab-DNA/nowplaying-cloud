@@ -72,6 +72,8 @@ class FakeItunes implements ItunesClient
 
     public ?array $album = null; // the lookupAlbum return for $this->collectionId
 
+    public int $resolveCalls = 0; // how many times the album resolve was hit
+
     public function lookupDuration(?string $appleId, ?string $artist, ?string $title): ?int
     {
         return $this->duration;
@@ -79,6 +81,8 @@ class FakeItunes implements ItunesClient
 
     public function resolveCollectionId(?string $appleId, ?string $artist, ?string $title): mixed
     {
+        $this->resolveCalls++;
+
         return $this->collectionId;
     }
 
