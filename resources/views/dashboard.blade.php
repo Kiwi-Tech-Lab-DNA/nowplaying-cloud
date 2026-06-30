@@ -28,8 +28,11 @@
         #updated { font-size: 12px; color: #6b7280; }
         main { padding: 20px; display: grid; gap: 16px;
             grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+        a.card { display: block; text-decoration: none; color: inherit; transition: border-color .15s; }
+        a.card:hover { border-color: #3a4658; }
         .card { background: #141821; border: 1px solid #1f2632; border-radius: 14px; padding: 16px; }
         .card.playing { border-color: #2f5a3d; }
+        .card .arrow { color: #4b5563; font-size: 13px; }
         .crow { display: flex; align-items: center; gap: 10px; }
         .crow h2 { font-size: 15px; margin: 0; flex: 1; }
         .badge { font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
@@ -125,10 +128,11 @@
                     <div class="ago">${fmtAgo(r.heard_ago_s)}</div>
                 </div>`).join('') + `</div>` : '';
 
-            return `<div class="card ${d.state}">
+            return `<a class="card ${d.state}" href="/dashboard/device/${d.id}">
                 <div class="crow">
                     <h2>${esc(d.name)} <span style="color:#6b7280;font-weight:400;font-size:12px">#${d.id}</span></h2>
                     <span class="badge ${d.state}">${d.state}</span>
+                    <span class="arrow">details ›</span>
                 </div>
                 ${np}${bar}${chips}
                 <div class="stats">
@@ -137,7 +141,7 @@
                     <span>recent <b>${d.recent_count}</b></span>
                 </div>
                 ${recent}
-            </div>`;
+            </a>`;
         }
 
         function esc(s) { return s == null ? '' : String(s)

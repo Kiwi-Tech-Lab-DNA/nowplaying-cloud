@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\FetchTrackMetadata;
+use App\Models\DeviceEvent;
 use App\Models\Track;
 use App\Recognition\RecentPlaysStore;
 use App\Recognition\RecognitionParser;
@@ -31,9 +32,12 @@ class IngestController
 
         $device = $request->user();
 
+        // Time the recognize hop — it's the appliance's biggest tunable latency.
+        $t0 = microtime(true);
         $track = $this->parser->parse(
             $this->songrec->recognize($request->file('file')->get())
         );
+        $recognizeMs = (int) round((microtime(true) - $t0) * 1000);
 
         if ($track === null || ! $track->matched()) {
             // A miss: the room had sound (Board 1 gated it) but nothing recognized.
@@ -41,6 +45,12 @@ class IngestController
                 'miss_count' => $device->miss_count + 1,
                 'last_ingest_at' => now(),
             ])->save();
+
+            DeviceEvent::record($device->id, 'ingest.miss', [
+                'ok' => false,
+                'latency_ms' => $recognizeMs,
+                'detail' => ['miss_count' => $device->miss_count],
+            ]);
 
             return response()->json([
                 'matched' => false,
@@ -56,6 +66,15 @@ class IngestController
             'last_ingest_at' => now(),
         ])->save();
 
+        DeviceEvent::record($device->id, 'ingest.match', [
+            'ok' => true,
+            'latency_ms' => $recognizeMs,
+            'track_id' => $track->trackId(),
+            'title' => $track->title,
+            'artist' => $track->artist,
+            'detail' => ['album' => $track->album, 'offset' => $track->offset],
+        ]);
+
         // Remember the album on the device's idle mosaic ring (slice 03).
         $this->recentPlays->record($device, $track);
 
@@ -68,6 +87,7 @@ class IngestController
             ->exists();
         if (! $alreadyResolved) {
             FetchTrackMetadata::dispatch(
+                deviceId: $device->id,
                 trackId: $track->trackId(),
                 appleId: $track->appleId,
                 artist: $track->artist,

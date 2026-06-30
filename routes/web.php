@@ -17,4 +17,8 @@ Route::middleware('auth')->group(function () {
     // Operator dashboard: live cross-device visibility into the cloud brain.
     Route::get('/dashboard', [DashboardController::class, 'index']);
     Route::get('/dashboard/data', [DashboardController::class, 'data']);
+
+    // Per-board drill-in: ingest/vendor telemetry + activity timeline.
+    Route::get('/dashboard/device/{device}', [DashboardController::class, 'detail']);
+    Route::get('/dashboard/device/{device}/data', [DashboardController::class, 'deviceData']);
 });

@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\DeviceEvent;
 use App\Models\Track;
 use App\Recognition\AlbumLibrary;
 use App\Recognition\ItunesClient;
@@ -25,6 +26,7 @@ class FetchTrackMetadata implements ShouldQueue
     use Queueable;
 
     public function __construct(
+        public readonly int $deviceId,
         public readonly string $trackId,
         public readonly ?string $appleId,
         public readonly ?string $artist,
@@ -52,15 +54,48 @@ class FetchTrackMetadata implements ShouldQueue
         ]);
     }
 
-    /** Run one best-effort step; a thrown vendor error degrades to null, never up. */
+    /**
+     * Run one best-effort step; a thrown vendor error degrades to null, never up.
+     * Each step is logged as a device event (ok/latency/source) — that telemetry
+     * is the point of the board detail view's vendor-latency + hit-rate panels.
+     */
     private function attempt(string $step, callable $fn): mixed
     {
+        $t0 = microtime(true);
+        $detail = [];
+
         try {
-            return $fn();
+            $result = $fn();
+
+            // Hit/miss: a null return is a clean miss. The lyrics step always returns
+            // an array, so judge it by whether it actually carries lyrics, and capture
+            // which source served them.
+            $ok = $result !== null;
+            if (is_array($result) && array_key_exists('lyrics', $result)) {
+                $ok = ($result['lyrics'] ?? null) !== null;
+                $detail['source'] = $result['source'] ?? null;
+            }
+
+            $this->event($step, $ok, $t0, $detail);
+
+            return $result;
         } catch (\Throwable $e) {
             Log::warning('metadata step failed', ['step' => $step, 'track_id' => $this->trackId, 'error' => $e->getMessage()]);
+            $this->event($step, false, $t0, ['error' => $e->getMessage()]);
 
             return null;
         }
+    }
+
+    private function event(string $step, bool $ok, float $startedAt, array $detail): void
+    {
+        DeviceEvent::record($this->deviceId, "meta.$step", [
+            'ok' => $ok,
+            'latency_ms' => (int) round((microtime(true) - $startedAt) * 1000),
+            'track_id' => $this->trackId,
+            'title' => $this->title,
+            'artist' => $this->artist,
+            'detail' => $detail ?: null,
+        ]);
     }
 }
