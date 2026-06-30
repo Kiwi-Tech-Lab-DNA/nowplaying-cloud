@@ -59,7 +59,10 @@ class NowPlayingController
             $meta = Track::find($track['track_id'] ?? null);
             $duration = $meta?->duration_s !== null ? (float) $meta->duration_s : null;
 
-            $elapsed = (float) $device->last_ingest_at->diffInSeconds($now, absolute: true);
+            // + recognition_lag_s: offset is anchored to the start of the capture window,
+            // last_ingest_at to ~one window later — close that fixed gap so position tracks reality.
+            $elapsed = (float) $device->last_ingest_at->diffInSeconds($now, absolute: true)
+                + (float) config('nowplaying.recognition_lag_s');
             $position = $this->progress->livePosition(
                 offset: isset($track['offset']) ? (float) $track['offset'] : 0.0,
                 duration: $duration,

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\FetchTrackMetadata;
+use App\Models\Track;
 use App\Recognition\RecentPlaysStore;
 use App\Recognition\RecognitionParser;
 use App\Recognition\SongrecClient;
@@ -59,13 +60,21 @@ class IngestController
         $this->recentPlays->record($device, $track);
 
         // Resolve duration / tracklist / lyrics off the request path (design §5).
-        FetchTrackMetadata::dispatch(
-            trackId: $track->trackId(),
-            appleId: $track->appleId,
-            artist: $track->artist,
-            title: $track->title,
-            album: $track->album,
-        );
+        // Dedupe: Board 1 re-ingests every few seconds, so a single song would re-dispatch
+        // this ~2s job dozens of times and flood the worker. The job stamps `fetched_at` once
+        // enriched (keyed by track_id) — so only dispatch for a track we haven't resolved yet.
+        $alreadyResolved = Track::where('apple_id', $track->trackId())
+            ->whereNotNull('fetched_at')
+            ->exists();
+        if (! $alreadyResolved) {
+            FetchTrackMetadata::dispatch(
+                trackId: $track->trackId(),
+                appleId: $track->appleId,
+                artist: $track->artist,
+                title: $track->title,
+                album: $track->album,
+            );
+        }
 
         return response()->json([
             'matched' => true,

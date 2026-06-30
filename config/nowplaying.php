@@ -19,6 +19,13 @@ return [
     // IDLE_AFTER: consecutive misses at which the device reports `idle`.
     'idle_after' => (int) env('NP_IDLE_AFTER', 3),
 
+    // RECOGNITION_LAG (seconds): calibration for the capture->recognize pipeline.
+    // songrec's match `offset` is anchored to the START of Board 1's mic window, but
+    // `last_ingest_at` is stamped ~one window + upload + recognition later. Without this
+    // the displayed position runs that fixed amount BEHIND the actual playback. Tune to
+    // taste (measured ~13s with the current mic-window length).
+    'recognition_lag_s' => (float) env('NP_RECOGNITION_LAG_S', 13),
+
     // RECENT_MAX: cap on the per-device recent-plays ring (idle mosaic).
     'recent_max' => (int) env('NP_RECENT_MAX', 90),
 
