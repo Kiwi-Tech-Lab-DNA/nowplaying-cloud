@@ -48,6 +48,16 @@
         .ev .txt { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .ev .meta { color: #6b7280; font-size: 12px; flex-shrink: 0; }
         .pill { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: #181d27; border: 1px solid #262d3a; color: #8b93a4; }
+        tr.clickable { cursor: pointer; } tr.clickable:hover { background: #171c26; }
+        td .arrow { color: #4b5563; }
+        .modal { display: none; position: fixed; inset: 0; background: #000a; z-index: 20; padding: 40px 20px; overflow: auto; }
+        .modal.open { display: block; }
+        .sheet { max-width: 640px; margin: 0 auto; background: #141821; border: 1px solid #262d3a; border-radius: 14px; }
+        .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px;
+            border-bottom: 1px solid #1f2632; position: sticky; top: 0; background: #141821; border-radius: 14px 14px 0 0; }
+        .lm-title { font-weight: 600; font-size: 15px; }
+        .lm-body { padding: 16px 18px; line-height: 1.7; font-size: 14px; }
+        .lm-body .gap { height: 12px; }
     </style>
 </head>
 <body>
@@ -80,6 +90,19 @@
             </div>
         </div>
     </main>
+
+    <div id="lyricsModal" class="modal" onclick="if(event.target===this)closeLyrics()">
+        <div class="sheet">
+            <div class="sheet-head">
+                <div><div class="lm-title">—</div><div class="lm-sub dim"></div></div>
+                <div style="text-align:right;white-space:nowrap">
+                    <span class="pill lm-src"></span>
+                    <button class="link" onclick="closeLyrics()">✕</button>
+                </div>
+            </div>
+            <div class="lm-body"></div>
+        </div>
+    </div>
 
     <script>
         const DEVICE_ID = {{ $device->id }};
@@ -137,12 +160,21 @@
                 vendorRow('Lyrics', v.lyrics);
 
             document.getElementById('albums').innerHTML = data.albums.length
-                ? data.albums.map(a => `<tr>
-                    <td>${a.cover_url ? `<img src="${a.cover_url}" alt="">` : ''}</td>
-                    <td>${esc(a.title)}<div class="dim">${esc(a.artist)}</div></td>
-                    <td>${a.heard_count}× <span class="dim">${fmtAgo(secsAgo(a.last_heard_at, data.now))}</span></td>
-                    <td>${a.lyrics ? `<span class="ok">✓</span> <span class="dim">${esc(a.lyrics_source || '')}</span>` : '<span class="dim">—</span>'}</td>
-                </tr>`).join('')
+                ? data.albums.map(a => {
+                    const canView = a.lyrics && a.track_id;
+                    const lyrCell = canView
+                        ? `<span class="ok">✓</span> <span class="dim">${esc(a.lyrics_source || '')}</span> <span class="arrow">›</span>`
+                        : a.lyrics ? '<span class="ok">✓</span>' : '<span class="dim">—</span>';
+                    const attrs = canView
+                        ? `class="clickable" data-lyr="${encodeURIComponent(a.track_id)}" data-title="${esc(a.title)}" data-artist="${esc(a.artist)}" data-src="${esc(a.lyrics_source || '')}"`
+                        : '';
+                    return `<tr ${attrs}>
+                        <td>${a.cover_url ? `<img src="${a.cover_url}" alt="">` : ''}</td>
+                        <td>${esc(a.title)}<div class="dim">${esc(a.artist)}</div></td>
+                        <td>${a.heard_count}× <span class="dim">${fmtAgo(secsAgo(a.last_heard_at, data.now))}</span></td>
+                        <td>${lyrCell}</td>
+                    </tr>`;
+                }).join('')
                 : '<tr><td colspan="4" class="dim">No albums yet.</td></tr>';
 
             document.getElementById('feed').innerHTML = data.events.length
@@ -166,6 +198,32 @@
             if (!iso) return null;
             return Math.max(0, Math.round((new Date(nowIso) - new Date(iso)) / 1000));
         }
+
+        // Lyrics modal — lazy-fetched on row click so the 2s poll stays light.
+        async function openLyrics(trackId, title, artist, src) {
+            const m = document.getElementById('lyricsModal');
+            m.querySelector('.lm-title').textContent = title || '—';
+            m.querySelector('.lm-sub').textContent = artist || '';
+            m.querySelector('.lm-src').textContent = src || '';
+            m.querySelector('.lm-body').innerHTML = '<div class="dim">loading…</div>';
+            m.classList.add('open');
+            try {
+                const r = await fetch(`/dashboard/track/${encodeURIComponent(trackId)}/lyrics`, { headers: { 'Accept': 'application/json' } });
+                if (r.status === 401 || r.status === 419) { location.href = '/login'; return; }
+                if (!r.ok) { m.querySelector('.lm-body').innerHTML = '<div class="no">Lyrics not found.</div>'; return; }
+                const d = await r.json();
+                m.querySelector('.lm-src').textContent = d.source || '';
+                m.querySelector('.lm-body').innerHTML = d.lines.length
+                    ? d.lines.map(l => l === '' ? '<div class="gap"></div>' : `<div>${esc(l)}</div>`).join('')
+                    : '<div class="dim">(empty)</div>';
+            } catch (e) { m.querySelector('.lm-body').innerHTML = '<div class="no">Failed to load.</div>'; }
+        }
+        function closeLyrics() { document.getElementById('lyricsModal').classList.remove('open'); }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLyrics(); });
+        document.addEventListener('click', e => {
+            const row = e.target.closest('tr.clickable');
+            if (row) openLyrics(decodeURIComponent(row.dataset.lyr), row.dataset.title, row.dataset.artist, row.dataset.src);
+        });
 
         tick();
         setInterval(tick, 2000);

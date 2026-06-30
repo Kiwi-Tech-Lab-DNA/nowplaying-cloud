@@ -6,6 +6,7 @@ use App\Models\Device;
 use App\Models\DeviceEvent;
 use App\Models\Track;
 use App\Recognition\CloudinaryUrlBuilder;
+use App\Recognition\LyricsFormatter;
 use App\Recognition\ProgressCalculator;
 use App\Recognition\StateDeriver;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +27,7 @@ class DashboardController
         private readonly StateDeriver $deriver,
         private readonly ProgressCalculator $progress,
         private readonly CloudinaryUrlBuilder $covers,
+        private readonly LyricsFormatter $lyrics,
     ) {}
 
     public function index(): View
@@ -54,6 +56,16 @@ class DashboardController
     public function detail(Device $device): View
     {
         return view('dashboard-device', ['device' => $device]);
+    }
+
+    /** Decoded stored lyrics for one track — lazy-loaded by the detail view on click. */
+    public function trackLyrics(Track $track): JsonResponse
+    {
+        return response()->json([
+            'track_id' => $track->apple_id,
+            'source' => $track->lyrics_source,
+            'lines' => $track->lyrics !== null ? $this->lyrics->toLines($track->lyrics, $track->lyrics_source) : [],
+        ]);
     }
 
     /** Per-board drill-in: live summary + ingest/vendor aggregates + activity timeline. */
@@ -131,6 +143,7 @@ class DashboardController
             $t = $p->apple_id ? $tracks->get($p->apple_id) : null;
 
             return [
+                'track_id' => $t?->apple_id, // present only when enrichment (and lyrics) exist
                 'title' => $p->title,
                 'artist' => $p->artist,
                 'album' => $p->album,

@@ -21,4 +21,5 @@ Route::middleware('auth')->group(function () {
     // Per-board drill-in: ingest/vendor telemetry + activity timeline.
     Route::get('/dashboard/device/{device}', [DashboardController::class, 'detail']);
     Route::get('/dashboard/device/{device}/data', [DashboardController::class, 'deviceData']);
+    Route::get('/dashboard/track/{track}/lyrics', [DashboardController::class, 'trackLyrics']);
 });
