@@ -76,11 +76,19 @@ class ItunesHttpClient implements ItunesClient
         // album row, not its tracks.
         $json = $this->get('lookup', ['id' => $collectionId, 'entity' => 'song']);
         $tracks = $this->parser->parseTracklist($json);
+        $collection = $this->collectionRow($json);
+
+        // Some albums return ONLY the collection row from lookup+entity=song (no
+        // song rows at all) while the search endpoint still enumerates them. When
+        // that happens, recover the tracks by album name + artist, keeping just the
+        // rows on this exact collection (search bleeds in other editions/singles).
+        if ($tracks === [] && ($collection['collectionName'] ?? null) !== null) {
+            $tracks = $this->searchTracklist($collectionId, $collection['collectionName'], $collection['artistName'] ?? null);
+        }
+
         if ($tracks === []) {
             return null;
         }
-
-        $collection = $this->collectionRow($json);
 
         return [
             'collection_id' => $collection['collectionId'] ?? $collectionId,
@@ -89,6 +97,24 @@ class ItunesHttpClient implements ItunesClient
             'cover_source_url' => $this->albumArt($collection),
             'tracks' => $tracks,
         ];
+    }
+
+    /**
+     * Tracklist for an album the `lookup` endpoint won't enumerate, via `search`.
+     * Filters to the exact `collectionId` (a term search returns other editions
+     * and same-named singles too), then reuses the normal tracklist parse + sort.
+     */
+    private function searchTracklist(mixed $collectionId, string $album, ?string $artist): array
+    {
+        $term = trim(($artist !== null ? $artist.' ' : '').$album);
+        $json = $this->get('search', ['term' => $term, 'entity' => 'song', 'limit' => 200]);
+
+        $json['results'] = array_values(array_filter(
+            $json['results'] ?? [],
+            fn ($r) => is_array($r) && (string) ($r['collectionId'] ?? '') === (string) $collectionId,
+        ));
+
+        return $this->parser->parseTracklist($json);
     }
 
     /** trackTimeMillis of the first result, or null. Never raises. */
