@@ -18,6 +18,11 @@ class ItunesHttpClient implements ItunesClient
 {
     private const BASE = 'https://itunes.apple.com/';
 
+    /** Bounded in-process memo of successful lookups (see get()). */
+    private array $cache = [];
+
+    private const CACHE_MAX = 64;
+
     public function __construct(
         private readonly TracklistParser $parser,
         private readonly ProgressCalculator $progress,
@@ -118,21 +123,48 @@ class ItunesHttpClient implements ItunesClient
         return str_replace(['100x100', '60x60'], '600x600', $url);
     }
 
-    /** One itunes.apple.com query → decoded JSON, or [] on any failure. */
+    /**
+     * One itunes.apple.com query → decoded JSON, or [] on any failure.
+     *
+     * Memoized per process: duration + collectionId resolution both hit the
+     * identical `lookup?id={appleId}` endpoint and parse different fields, so
+     * without this every matched track makes that call twice. Only successful
+     * (non-empty) responses are cached — a failure must stay retryable, and a
+     * cached collection lookup is what lets a 2nd track from a known album skip
+     * the network entirely.
+     *
+     * ponytail: bounded FIFO (CACHE_MAX), not an LRU, and it lives for the whole
+     * worker — fine because iTunes catalog rows are immutable for our purposes.
+     */
     private function get(string $path, array $query): array
     {
+        ksort($query);
+        $key = $path.'?'.json_encode($query);
+
+        if (isset($this->cache[$key])) {
+            return $this->cache[$key];
+        }
+
         try {
             $response = Http::timeout($this->timeout)
                 ->withHeaders(['User-Agent' => 'now-playing/1.0'])
                 ->get(self::BASE.$path, $query);
 
             $json = $response->json();
-
-            return is_array($json) ? $json : [];
+            $result = is_array($json) ? $json : [];
         } catch (\Throwable $e) {            // network / JSON / timeout — all best-effort
             Log::warning('itunes lookup failed', ['path' => $path, 'error' => $e->getMessage()]);
 
             return [];
         }
+
+        if ($result !== []) {
+            if (count($this->cache) >= self::CACHE_MAX) {
+                array_shift($this->cache); // evict oldest
+            }
+            $this->cache[$key] = $result;
+        }
+
+        return $result;
     }
 }
