@@ -72,6 +72,13 @@ class DashboardController
             ? $this->albums->forCollection($track->collection_id)
             : null;
 
+        // Which of this album's tracks have we actually heard + saved lyrics for?
+        // One query (set lookup), so tracklist rows can be gated on lyrics-viewability.
+        $withLyrics = $album
+            ? Track::whereIn('apple_id', collect($album['tracks'])->pluck('track_id')->filter()->map(fn ($i) => (string) $i)->all())
+                ->whereNotNull('lyrics')->pluck('apple_id')->flip()
+            : collect();
+
         return response()->json([
             'track_id' => $track->apple_id,
             'duration_s' => $track->duration_s,
@@ -86,6 +93,8 @@ class DashboardController
                     'title' => $t['title'] ?? null,
                     'duration_s' => isset($t['millis']) ? intdiv((int) $t['millis'], 1000) : null,
                     'current' => isset($t['track_id']) && (string) $t['track_id'] === $track->apple_id,
+                    'track_id' => isset($t['track_id']) ? (string) $t['track_id'] : null,
+                    'has_lyrics' => isset($t['track_id']) && $withLyrics->has((string) $t['track_id']),
                 ])->all(),
             ] : null,
             'lines' => $track->lyrics !== null ? $this->lyrics->toLines($track->lyrics, $track->lyrics_source) : [],

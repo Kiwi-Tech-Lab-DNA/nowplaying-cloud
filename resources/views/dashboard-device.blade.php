@@ -66,6 +66,8 @@
         .trk .tt { flex: 1; }
         .trk.cur { color: #6ea8fe; font-weight: 600; }
         .trk.cur .tn { color: #6ea8fe; }
+        .trk-lyr { cursor: pointer; }
+        .trk-lyr:hover { color: #6ea8fe; }
     </style>
 </head>
 <body>
@@ -234,10 +236,11 @@
 
                 if (d.album && d.album.tracks.length) {
                     html += `<div class="lm-section">Tracklist · ${esc(d.album.title || '')}</div>`;
-                    html += d.album.tracks.map(t => `<div class="trk${t.current ? ' cur' : ''}">
+                    const albumArtist = d.album.artist || artist;
+                    html += d.album.tracks.map(t => `<div class="trk${t.current ? ' cur' : ''}${t.has_lyrics ? ' trk-lyr' : ''}"${t.has_lyrics ? ` data-id="${encodeURIComponent(t.track_id)}" data-title="${esc(t.title)}" data-artist="${esc(albumArtist)}"` : ''}>
                         <span class="tn">${t.num ?? ''}</span>
                         <span class="tt">${esc(t.title)}</span>
-                        <span class="td dim">${t.duration_s != null ? mmss(t.duration_s) : ''}</span></div>`).join('');
+                        <span class="td dim">${t.has_lyrics ? '♪ ' : ''}${t.duration_s != null ? mmss(t.duration_s) : ''}</span></div>`).join('');
                 } else {
                     html += '<div class="lm-section">Tracklist</div><div class="dim">Unavailable.</div>';
                 }
@@ -254,7 +257,10 @@
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLyrics(); });
         document.addEventListener('click', e => {
             const row = e.target.closest('tr.clickable');
-            if (row) openDetail(decodeURIComponent(row.dataset.id), row.dataset.title, row.dataset.artist);
+            if (row) { openDetail(decodeURIComponent(row.dataset.id), row.dataset.title, row.dataset.artist); return; }
+            // Tracklist row inside the modal: re-open detail for the picked track.
+            const trk = e.target.closest('.trk-lyr[data-id]');
+            if (trk) openDetail(decodeURIComponent(trk.dataset.id), trk.dataset.title, trk.dataset.artist);
         });
 
         tick();

@@ -84,8 +84,9 @@ it('serves a track detail with the cached tracklist and flags the current track'
         ->and($body['source'])->toBe('netease_yrc')
         ->and($body['album']['title'])->toBe('Random Access Memories')
         ->and($body['album']['tracks'])->toHaveCount(2)
-        ->and($body['album']['tracks'][1])->toMatchArray(['num' => 2, 'duration_s' => 248, 'current' => true])
+        ->and($body['album']['tracks'][1])->toMatchArray(['num' => 2, 'duration_s' => 248, 'current' => true, 'track_id' => '1440857789', 'has_lyrics' => true])
         ->and($body['album']['tracks'][0]['current'])->toBeFalse()
+        ->and($body['album']['tracks'][0])->toMatchArray(['track_id' => '1440857782', 'has_lyrics' => false])
         ->and($body['lines'])->not->toBeEmpty();
 });
 
