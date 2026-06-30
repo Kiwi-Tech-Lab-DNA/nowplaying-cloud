@@ -58,10 +58,21 @@ Five endpoints. **Auth: `Authorization: Bearer <device_secret>` on all but
 
 - **Body:** `multipart/form-data`, field **`file`** = WAV (16 kHz mono S16, ~8–18 s,
   well under 1 MB). Board 1 RMS-gates uploads, so a silent room ≈ zero ingests.
+  Optional field **`recheck`** (truthy) forces a fresh recognition — Board 1 sends it
+  when the user presses re-check (see the throttle below).
 - **Behavior:** recognize **inline** (await `songrec`) → update this device's state →
   **dispatch `FetchTrackMetadata` to the queue** (duration → tracklist → lyrics, off
   the request path). Returns a minimal ack; the boards read everything from the GET
   endpoints.
+- **Re-recognition throttle:** once a track is matched, the service trusts it keeps
+  playing for its full length and **skips `songrec`** on subsequent uploads until that
+  length passes — it just keeps the track fresh and marches `position_s` forward. It
+  re-recognizes when the length elapses, or immediately on `recheck`. (Silence needs
+  no handling: Board 1 RMS-gates, so a quiet room sends nothing.) A suppressed upload
+  returns the same `matched:true` ack as the original match. Duration comes from the
+  async worker, so the first ~1–2 s of a brand-new track may still re-recognize until
+  its length is known. *Ear-side upload suppression (Board 1 stops uploading at all
+  for the track length) is a planned follow-up that also saves bandwidth.*
 - **200:**
   ```json
   { "matched": true, "track_id": "1440905766", "title": "…", "artist": "…" }

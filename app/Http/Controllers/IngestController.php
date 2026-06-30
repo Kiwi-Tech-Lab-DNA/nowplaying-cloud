@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\FetchTrackMetadata;
+use App\Models\Device;
 use App\Models\DeviceEvent;
 use App\Models\Track;
 use App\Recognition\RecentPlaysStore;
@@ -31,6 +32,21 @@ class IngestController
         ]);
 
         $device = $request->user();
+
+        // Re-recognition throttle (design §3.1): once a track is matched we trust
+        // it keeps playing for its full length — skip songrec entirely until that
+        // length passes, instead of re-recognizing the same song every few seconds.
+        // Falls through to a fresh recognition on a manual re-check (`recheck=1`,
+        // sent by Board 1's button) or once the track has run its length. A silent
+        // room sends no uploads at all (Board 1 RMS-gates), so silence needs nothing.
+        if (! $request->boolean('recheck') && ($playing = $this->stillPlaying($device)) !== null) {
+            $device->forceFill([
+                'current_track' => $playing,   // offset marched to now → position stays continuous
+                'last_ingest_at' => now(),     // keep fresh, else state folds to idle mid-song
+            ])->save();
+
+            return $this->matchedAck($playing['track_id'] ?? null, $playing['title'] ?? null, $playing['artist'] ?? null);
+        }
 
         // Time the recognize hop — it's the appliance's biggest tunable latency.
         $t0 = microtime(true);
@@ -96,11 +112,45 @@ class IngestController
             );
         }
 
+        return $this->matchedAck($track->trackId(), $track->title, $track->artist);
+    }
+
+    /**
+     * If the device's current track is still within its length, return it with
+     * `offset` marched forward to now (keeps the displayed position continuous
+     * across a skipped recognition). Null ⇒ recognize: no current track, unknown
+     * length (self-corrects once the worker resolves duration), or length elapsed.
+     */
+    private function stillPlaying(Device $device): ?array
+    {
+        $track = $device->current_track;
+        if ($track === null || $device->last_ingest_at === null) {
+            return null;
+        }
+
+        $duration = Track::find($track['track_id'] ?? null)?->duration_s;
+        if ($duration === null) {
+            return null;
+        }
+
+        $elapsed = (float) $device->last_ingest_at->diffInSeconds(now(), absolute: true);
+        $position = (float) ($track['offset'] ?? 0) + $elapsed;
+        if ($position >= $duration) {
+            return null;
+        }
+
+        $track['offset'] = $position;
+
+        return $track;
+    }
+
+    private function matchedAck(?string $trackId, ?string $title, ?string $artist): JsonResponse
+    {
         return response()->json([
             'matched' => true,
-            'track_id' => $track->trackId(),
-            'title' => $track->title,
-            'artist' => $track->artist,
+            'track_id' => $trackId,
+            'title' => $title,
+            'artist' => $artist,
         ]);
     }
 }
