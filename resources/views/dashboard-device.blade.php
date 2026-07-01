@@ -76,6 +76,7 @@
         <h1>{{ $device->name }} <span class="dim" style="font-weight:400;font-size:13px">#{{ $device->id }}</span></h1>
         <span id="state" class="badge setup">—</span>
         <span class="spacer"></span>
+        <a href="/dashboard/device/{{ $device->id }}/presets" class="link" style="text-decoration:none">Presets ›</a>
         <span id="updated">connecting…</span>
         <form method="POST" action="/logout">@csrf<button class="link">Sign out</button></form>
     </header>

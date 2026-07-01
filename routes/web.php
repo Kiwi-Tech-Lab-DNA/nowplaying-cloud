@@ -21,5 +21,10 @@ Route::middleware('auth')->group(function () {
     // Per-board drill-in: ingest/vendor telemetry + activity timeline.
     Route::get('/dashboard/device/{device}', [DashboardController::class, 'detail']);
     Route::get('/dashboard/device/{device}/data', [DashboardController::class, 'deviceData']);
+
+    // WLED preset manager: page shell + the board's LAN host. The browser talks to WLED
+    // directly (CORS *), so there's no cloud→WLED proxy — the cloud only stores the host.
+    Route::get('/dashboard/device/{device}/presets', [DashboardController::class, 'presets']);
+    Route::post('/dashboard/device/{device}/wled-host', [DashboardController::class, 'saveWledHost']);
     Route::get('/dashboard/track/{track}/detail', [DashboardController::class, 'trackDetail']);
 });

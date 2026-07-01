@@ -11,6 +11,7 @@ use App\Recognition\LyricsFormatter;
 use App\Recognition\ProgressCalculator;
 use App\Recognition\StateDeriver;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -58,6 +59,26 @@ class DashboardController
     public function detail(Device $device): View
     {
         return view('dashboard-device', ['device' => $device]);
+    }
+
+    /**
+     * WLED preset-manager page. Pure shell + the board's stored LAN host — the browser
+     * fetches presets/effects and writes the cycle order to WLED directly (CORS *), so
+     * there is no cloud→WLED call here (deliberate departure from the polling pages).
+     */
+    public function presets(Device $device): View
+    {
+        return view('dashboard-presets', ['device' => $device]);
+    }
+
+    public function saveWledHost(Device $device): RedirectResponse
+    {
+        // Store a bare host (no scheme, no trailing slash) — the browser prepends http://.
+        // Strip an entered scheme so we can't end up building http://http://…
+        $host = rtrim(preg_replace('#^https?://#i', '', trim((string) request('wled_host'))), '/');
+        $device->update(['wled_host' => $host ?: null]);
+
+        return back();
     }
 
     /**

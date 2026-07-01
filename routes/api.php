@@ -3,6 +3,7 @@
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\IngestController;
 use App\Http\Controllers\LyricsController;
+use App\Http\Controllers\ModesController;
 use App\Http\Controllers\NowPlayingController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,4 +25,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Tap-a-cover album detail; raw lyrics on track change (slice 04).
     Route::get('/album/{id}', AlbumController::class);
     Route::get('/lyrics', LyricsController::class);
+
+    // Pi display's mode-knob labels, resolved via the board through the cloud (the Pi can't
+    // reach the board directly — AP client isolation). See ModesController.
+    Route::get('/modes', ModesController::class);
 });

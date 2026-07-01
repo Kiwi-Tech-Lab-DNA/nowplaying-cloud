@@ -15,7 +15,7 @@ class Device extends Model
 {
     use HasApiTokens, HasFactory;
 
-    protected $fillable = ['name'];
+    protected $fillable = ['name', 'wled_host'];
 
     protected function casts(): array
     {
