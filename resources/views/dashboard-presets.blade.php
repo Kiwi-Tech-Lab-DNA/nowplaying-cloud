@@ -34,7 +34,7 @@
         .row .grow { flex: 1; }
         .badge { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px;
             border-radius: 999px; font-weight: 700; background: #14361f; color: #4ade80; }
-        input[type=text], input[type=number], select { background: #0c0f15; color: #e7e9ee; border: 1px solid #2a3340;
+        input[type=text], input[type=search], input[type=number], select { background: #0c0f15; color: #e7e9ee; border: 1px solid #2a3340;
             border-radius: 8px; padding: 6px 9px; font: inherit; font-size: 13px; }
         input[type=range] { width: 100%; }
         input[type=color] { width: 44px; height: 30px; border: 1px solid #2a3340; border-radius: 6px; background: #0c0f15; }
@@ -49,6 +49,13 @@
         .sheet-body { padding: 16px 18px; }
         .sheet-foot { display: flex; gap: 10px; justify-content: flex-end; padding: 14px 18px; border-top: 1px solid #1f2632; }
         .colors { display: flex; gap: 14px; margin: 12px 0; }
+        .pallist { margin-top: 4px; max-height: 240px; overflow: auto; border: 1px solid #2a3340;
+            border-radius: 8px; background: #0c0f15; }
+        .pal { padding: 5px 8px; cursor: pointer; }
+        .pal:hover { background: #1a2130; }
+        .pal.sel { background: #1e3a5f; }
+        .pal .nm { font-size: 12px; color: #e7e9ee; }
+        .pal .bar { height: 10px; border-radius: 3px; margin-top: 3px; }
         .err { color: #f87171; } .ok { color: #4ade80; }
         .hostbar { display: flex; gap: 10px; align-items: center; }
     </style>
@@ -112,8 +119,12 @@
             </div>
             <div class="sheet-body">
                 <label class="fld">Name<br><input type="text" id="edName" style="width:100%;margin-top:4px" placeholder="My look"></label>
-                <label class="fld">Effect<br><select id="edFx" style="width:100%;margin-top:4px"></select></label>
-                <div id="edPalWrap"><label class="fld">Palette<br><select id="edPal" style="width:100%;margin-top:4px"></select></label></div>
+                <label class="fld">Effect<br>
+                    <input type="search" id="edFxFilter" placeholder="Search effects…" style="width:100%;margin-top:4px" oninput="renderFxOptions(this.value)">
+                    <select id="edFx" size="8" style="width:100%;margin-top:4px"></select></label>
+                <div id="edPalWrap"><label class="fld">Palette<br>
+                    <input type="search" id="edPalFilter" placeholder="Search palettes…" style="width:100%;margin-top:4px" oninput="renderPalOptions(this.value)">
+                    <div id="edPal" class="pallist"></div></label></div>
                 <div id="edSliders"></div>
                 <div class="colors" id="edColors"></div>
                 <p class="note">Live preview writes segment 0 on the board as you edit — it stays on the last preview until you Activate a preset or turn the knob.</p>
@@ -135,6 +146,8 @@
 
         // --- board state (fetched browser-direct; CORS *) ---
         let effNames = [], fxData = [], palNames = [], presets = {}, cycle = { cycle: [], lyrics: true };
+        let palDefs = {};                // palette id -> /json/palx colour definition (for the swatch gradients)
+        let lyricsOn = false;            // board's live lyrics mode (state.nplyrics); knob can change it too
         let editingSlot = null;          // null = new preset; else the slot id being edited
         let previewTimer = null;
 
@@ -154,10 +167,13 @@
             setStatus('loading…');
             try {
                 // npcycle.json may 404 before the firmware/seed lands — tolerate it (empty cycle).
-                const [eff, fxd, pal, ps] = await Promise.all([
+                const [eff, fxd, pal, ps, st] = await Promise.all([
                     wget('/json/eff'), wget('/json/fxdata'), wget('/json/pal'), wgetPresets(),
+                    wget('/json/state').catch(() => ({})),   // nplyrics needs the usermod build; tolerate older firmware
                 ]);
                 effNames = eff; fxData = fxd; palNames = pal; presets = ps;
+                lyricsOn = st.nplyrics === true;
+                await loadPalx();
                 cycle = await wget('/npcycle.json').catch(() => ({ cycle: [], lyrics: true }));
                 if (!Array.isArray(cycle.cycle)) cycle = { cycle: [], lyrics: true };
                 document.getElementById('app').style.display = '';
@@ -190,10 +206,30 @@
                     <button class="btn danger" onclick="delPreset(${id})">Delete</button>
                 </div>`;
             });
-            document.getElementById('presetList').innerHTML = rows.length ? rows.join('') : '<div class="dim">No presets saved on the board.</div>';
+            // Lyrics isn't a preset — it's the virtual mode the knob cycles to, so it gets its own
+            // row rather than a slot. Activating any real preset leaves it (same as press-home).
+            const lyr = `<div class="row">
+                <span class="name">Lyrics</span>
+                <span class="meta">synced words over ${esc(cycle.cycle.length ? nameOfSlot(cycle.cycle[0]) : 'the running look')}</span>
+                ${lyricsOn ? '<span class="badge">on</span>' : ''}
+                <span class="grow"></span>
+                <button class="btn${lyricsOn ? '' : ' primary'}" onclick="setLyrics(${!lyricsOn})">${lyricsOn ? 'Stop' : 'Activate'}</button>
+            </div>`;
+            document.getElementById('presetList').innerHTML = lyr +
+                (rows.length ? rows.join('') : '<div class="dim">No presets saved on the board.</div>');
         }
+        const nameOfSlot = id => (presets[id] && presets[id].n) || ('preset ' + id);
 
-        const activate = id => wpost({ ps: id });
+        async function setLyrics(on) {
+            await wpost({ nplyrics: on });
+            lyricsOn = on;
+            renderPresets();
+        }
+        async function activate(id) {
+            await wpost({ ps: id, nplyrics: false });   // picking a look leaves lyrics mode
+            lyricsOn = false;
+            renderPresets();
+        }
         async function delPreset(id) {
             if (!confirm('Delete preset #' + id + '?')) return;
             await wpost({ pdel: id });
@@ -262,6 +298,58 @@
         const SLIDER_DEF = ['Speed', 'Intensity', 'Custom 1', 'Custom 2', 'Custom 3'];
         const COLOR_DEF = ['Color', 'Background', 'Tertiary'];
 
+        // /json/palx is paginated ({m: last page index, p: {id: def}}) — walk it once at load.
+        // Sequential on purpose: 10 parallel fetches at an ESP32 is rude for a cosmetic feature.
+        async function loadPalx() {
+            for (let p = 0, max = 0; p <= max; p++) {
+                const pg = await wget('/json/palx?page=' + p).catch(() => null);
+                if (!pg) break;
+                max = pg.m || 0;
+                Object.assign(palDefs, pg.p || {});
+            }
+        }
+
+        // A palx entry is a list of [pos,r,g,b] stops, or of tokens: 'r' = random,
+        // 'c1'..'c3' = the segment's own colours (so those previews track the pickers below).
+        function palCss(def) {
+            if (!Array.isArray(def) || !def.length) return '#333';
+            const segCol = i => (editSeg.col && editSeg.col[i]) ? rgbToHex(editSeg.col[i]) : ['#ff0000', '#000000', '#ffffff'][i] ;
+            const stops = def.map((e, i) => {
+                if (Array.isArray(e)) return `${rgbToHex(e.slice(1))} ${(e[0] / 255 * 100).toFixed(1)}%`;
+                const c = e === 'r' ? `hsl(${Math.round(i * 360 / def.length)} 90% 55%)` : segCol(+String(e)[1] - 1);
+                return `${c} ${def.length > 1 ? (i / (def.length - 1) * 100).toFixed(1) : 0}%`;
+            });
+            if (stops.length === 1) stops.push(stops[0].replace(/ [\d.]+%$/, ' 100%'));
+            return `linear-gradient(90deg,${stops.join(',')})`;
+        }
+
+        // Palette picker: every palette the board reports, name-filtered, each with its gradient.
+        function renderPalOptions(q = '') {
+            q = q.trim().toLowerCase();
+            const cur = editSeg.pal ?? 0;
+            document.getElementById('edPal').innerHTML = palNames
+                .map((n, i) => [n, i])
+                .filter(([n, i]) => i === cur || n.toLowerCase().includes(q))
+                .map(([n, i]) => `<div class="pal${i === cur ? ' sel' : ''}" onclick="pickPal(${i})">
+                    <div class="nm">${esc(n)}</div><div class="bar" style="background:${palCss(palDefs[i])}"></div></div>`).join('');
+            document.querySelector('#edPal .sel')?.scrollIntoView({ block: 'nearest' });
+        }
+        function pickPal(i) { editSeg.pal = i; renderPalOptions(document.getElementById('edPalFilter').value); preview(); }
+
+        // Effect list sorted by name + substring filter — 200+ effects in firmware order is unfindable.
+        // The selected effect is always kept in the list so filtering can never silently reset it to fx 0.
+        function renderFxOptions(q = '', keepFx) {
+            const sel = document.getElementById('edFx');
+            const cur = keepFx != null ? keepFx : +sel.value;
+            q = q.trim().toLowerCase();
+            sel.innerHTML = effNames
+                .map((n, i) => [n, i])
+                .filter(([n, i]) => i === cur || n.toLowerCase().includes(q))
+                .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
+                .map(([n, i]) => `<option value="${i}">${esc(n)}</option>`).join('');
+            sel.value = cur;
+        }
+
         function openEditor(slot) {
             editingSlot = slot;
             const p = slot != null ? presets[slot] : null;
@@ -272,11 +360,10 @@
             document.getElementById('edMsg').textContent = '';
             // effect dropdown
             const fxSel = document.getElementById('edFx');
-            fxSel.innerHTML = effNames.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
-            fxSel.value = seg.fx != null ? seg.fx : 0;
-            // palette dropdown
-            document.getElementById('edPal').innerHTML = palNames.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
+            document.getElementById('edFxFilter').value = '';
+            renderFxOptions('', seg.fx != null ? seg.fx : 0);
             editSeg = { ...seg };   // working copy of the segment we preview/save
+            document.getElementById('edPalFilter').value = '';
             fxSel.onchange = () => { applyFxDefaults(+fxSel.value); renderEditorControls(); preview(); };
             renderEditorControls();
             document.getElementById('editor').classList.add('open');
@@ -295,9 +382,7 @@
             const f = parseFx(fx);
             // palette
             document.getElementById('edPalWrap').style.display = (f.pal && f.pal !== '') ? '' : 'none';
-            const palSel = document.getElementById('edPal');
-            palSel.value = editSeg.pal ?? 0;
-            palSel.onchange = () => { editSeg.pal = +palSel.value; preview(); };
+            renderPalOptions(document.getElementById('edPalFilter').value);
             // sliders
             document.getElementById('edSliders').innerHTML = SLIDER_KEYS.map((key, i) => {
                 const tok = f.sliders[i];
@@ -319,7 +404,12 @@
             }).join('');
         }
         function onSlider(key, v) { editSeg[key] = +v; document.getElementById('lv_' + key).textContent = v; preview(); }
-        function onColor(i, hex) { editSeg.col = editSeg.col || [[255,255,255],[0,0,0],[0,0,0]]; editSeg.col[i] = hexToRgb(hex); preview(); }
+        function onColor(i, hex) {
+            editSeg.col = editSeg.col || [[255,255,255],[0,0,0],[0,0,0]];
+            editSeg.col[i] = hexToRgb(hex);
+            renderPalOptions(document.getElementById('edPalFilter').value);   // the * Color N palettes preview these
+            preview();
+        }
         const hexToRgb = h => [1, 3, 5].map(o => parseInt(h.substr(o, 2), 16));
         const rgbToHex = a => '#' + a.slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join('');
 
