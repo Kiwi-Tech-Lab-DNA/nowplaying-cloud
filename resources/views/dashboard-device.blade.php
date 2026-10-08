@@ -68,6 +68,11 @@
         .trk.cur .tn { color: #6ea8fe; }
         .trk-lyr { cursor: pointer; }
         .trk-lyr:hover { color: #6ea8fe; }
+        .cat td input[type=text] { width: 100%; background: #0e1117; border: 1px solid #262d3a; color: #e7e9ee;
+            border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 13px; }
+        .cat td.n { width: 46px; color: #6b7280; text-align: right; }
+        .cat td.c { width: 28px; }
+        .cat tr.off td { opacity: .55; }
     </style>
 </head>
 <body>
@@ -100,6 +105,35 @@
                 <div class="feed" id="feed"></div>
             </div>
         </div>
+
+        {{-- Builder catalog: which reported library modes the appliance offers, + label overrides.
+             The Pi caches GET /api/catalog as catalog.json; untick = gone from the Builder's pickers. --}}
+        <form method="POST" action="/dashboard/device/{{ $device->id }}/catalog" class="panel" style="margin-top:16px">
+            @csrf
+            <h3>Builder catalog <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400">— ticked modes are offered on the appliance; label overrides the library name</span></h3>
+            @if ($modes->isEmpty())
+                <div class="dim">No library reported yet — the appliance sends it on start and every 10 min.</div>
+            @else
+                <div class="cols">
+                    @foreach (['panel' => 'Panel', 'strip' => 'Strip'] as $seg => $title)
+                        <div>
+                            <h3>{{ $title }} <span class="dim">({{ ($modes[$seg] ?? collect())->count() }})</span></h3>
+                            <table class="cat">
+                                @foreach ($modes[$seg] ?? [] as $m)
+                                    <tr class="{{ $m->enabled ? '' : 'off' }}">
+                                        <td class="c"><input type="checkbox" name="enabled[{{ $seg }}][{{ $m->slot }}]" value="1" @checked($m->enabled)></td>
+                                        <td class="n">{{ $m->slot }}</td>
+                                        <td><input type="text" name="label[{{ $seg }}][{{ $m->slot }}]" value="{{ $m->label }}" placeholder="{{ $m->name }}" maxlength="22"></td>
+                                        <td class="c">{{ $m->audio ? '♪' : '' }}</td>
+                                    </tr>
+                                @endforeach
+                            </table>
+                        </div>
+                    @endforeach
+                </div>
+                <div style="margin-top:12px"><button class="link">Save catalog</button></div>
+            @endif
+        </form>
     </main>
 
     <div id="lyricsModal" class="modal" onclick="if(event.target===this)closeLyrics()">

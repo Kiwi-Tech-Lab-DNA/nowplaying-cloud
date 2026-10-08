@@ -26,5 +26,7 @@ Route::middleware('auth')->group(function () {
     // directly (CORS *), so there's no cloud→WLED proxy — the cloud only stores the host.
     Route::get('/dashboard/device/{device}/presets', [DashboardController::class, 'presets']);
     Route::post('/dashboard/device/{device}/wled-host', [DashboardController::class, 'saveWledHost']);
+    // Builder catalog curation: which reported library modes the device offers, + labels.
+    Route::post('/dashboard/device/{device}/catalog', [DashboardController::class, 'saveCatalog']);
     Route::get('/dashboard/track/{track}/detail', [DashboardController::class, 'trackDetail']);
 });

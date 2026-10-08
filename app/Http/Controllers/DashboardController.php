@@ -58,7 +58,28 @@ class DashboardController
 
     public function detail(Device $device): View
     {
-        return view('dashboard-device', ['device' => $device]);
+        return view('dashboard-device', [
+            'device' => $device,
+            'modes' => $device->modes()->orderBy('slot')->get()->groupBy('segment'),
+        ]);
+    }
+
+    /**
+     * Catalog form: one checkbox (`enabled[seg][slot]`) + one text input (`label[seg][slot]`)
+     * per reported mode. Unchecked boxes don't post, so every row is rewritten from the form.
+     */
+    public function saveCatalog(Device $device): RedirectResponse
+    {
+        $enabled = (array) request('enabled', []);
+        $label = (array) request('label', []);
+        foreach ($device->modes as $m) {
+            $m->update([
+                'enabled' => isset($enabled[$m->segment][$m->slot]),
+                'label' => trim((string) ($label[$m->segment][$m->slot] ?? '')) ?: null,
+            ]);
+        }
+
+        return back();
     }
 
     /**
