@@ -30,4 +30,10 @@ class Device extends Model
     {
         return $this->hasMany(RecentPlay::class);
     }
+
+    /** The library modes this device reported + their curation (docs/builder.md §Cloud). */
+    public function modes(): HasMany
+    {
+        return $this->hasMany(DeviceMode::class);
+    }
 }

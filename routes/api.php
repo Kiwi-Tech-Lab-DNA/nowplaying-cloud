@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AlbumController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\IngestController;
+use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\LyricsController;
 use App\Http\Controllers\ModesController;
 use App\Http\Controllers\NowPlayingController;
@@ -29,4 +31,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Pi display's mode-knob labels, resolved via the board through the cloud (the Pi can't
     // reach the board directly — AP client isolation). See ModesController.
     Route::get('/modes', ModesController::class);
+
+    // Builder catalog: the Pi reports Board 1's library, reads back the operator-curated
+    // subset (+ labels) and caches it as catalog.json. See docs/builder.md §Cloud.
+    Route::put('/library', LibraryController::class);
+    Route::get('/catalog', CatalogController::class);
 });
