@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/nowplaying-cloud
+  IMAGE: ghcr.io/kiwi-tech-lab-dna/nowplaying-cloud   # GHCR names must be lowercase
 
 jobs:
   build:
