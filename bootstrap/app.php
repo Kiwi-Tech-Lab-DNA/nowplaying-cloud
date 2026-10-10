@@ -13,6 +13,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Prod sits behind Traefik (TLS terminates there): trust X-Forwarded-* so URLs,
+        // redirects and secure cookies come out https.
+        $middleware->trustProxies(at: '*');
+
         // Boards hit api/* and don't send `Accept: json` — return null so guests
         // render as 401 JSON instead of redirecting at a non-JSON board. The web
         // dashboard (auth-guarded) DOES have a login page, so send its guests there.
