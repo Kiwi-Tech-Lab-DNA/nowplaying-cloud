@@ -67,3 +67,15 @@ it('re-recognizes when the track length is not yet known', function () {
 
     expect($body['matched'])->toBeFalse();
 });
+
+it('STOP folds the device to idle and the next upload re-recognizes', function () {
+    [$device, $headers] = playing(duration: 200, offset: 10);
+
+    $this->postJson('/api/stop', [], $headers)->assertNoContent();
+    expect($this->getJson('/api/nowplaying', $headers)->json('state'))->toBe('idle');
+
+    fakeSongrec(null); // throttle would have returned T1 without running songrec
+    $body = $this->postJson('/api/ingest', ['file' => fakeWav()], $headers)->assertOk()->json();
+    expect($body['matched'])->toBeFalse()
+        ->and($this->getJson('/api/nowplaying', $headers)->json('state'))->toBe('idle');
+});

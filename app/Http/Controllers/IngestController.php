@@ -124,7 +124,8 @@ class IngestController
     private function stillPlaying(Device $device): ?array
     {
         $track = $device->current_track;
-        if ($track === null || $device->last_ingest_at === null) {
+        // idle (STOP, or a run of misses) → nothing is "still playing"; recognize the next upload
+        if ($track === null || $device->last_ingest_at === null || $device->miss_count >= (int) config('nowplaying.idle_after')) {
             return null;
         }
 

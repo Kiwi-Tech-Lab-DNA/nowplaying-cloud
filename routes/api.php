@@ -7,6 +7,7 @@ use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\LyricsController;
 use App\Http\Controllers\ModesController;
 use App\Http\Controllers\NowPlayingController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Public health check for Traefik / fleet (design doc §3.5). No auth.
@@ -27,6 +28,14 @@ Route::middleware('auth:sanctum')->group(function () {
     // Tap-a-cover album detail; raw lyrics on track change (slice 04).
     Route::get('/album/{id}', AlbumController::class);
     Route::get('/lyrics', LyricsController::class);
+
+    // Board 2's STOP button: the music stopped but the throttle would hold the song for its
+    // whole length — count the device as idle now. The next match clears it (miss_count = 0).
+    Route::post('/stop', function (Request $request) {
+        $request->user()->forceFill(['miss_count' => (int) config('nowplaying.idle_after')])->save();
+
+        return response()->noContent();
+    });
 
     // Pi display's mode-knob labels, resolved via the board through the cloud (the Pi can't
     // reach the board directly — AP client isolation). See ModesController.

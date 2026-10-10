@@ -146,6 +146,12 @@ Board 2 draws "Tracklist unavailable."
 `200 { "status": "ok", "min_supported_version": "1.0.0" }` (no auth). The version
 lets old firmware show "update me" instead of failing mysteriously.
 
+### 3.6 `POST /stop` — Board 2's STOP button (added 2026-10-10, additive)
+
+No body → `204`. Folds the device to `idle` now (`miss_count = IDLE_AFTER`) instead of
+holding the song for its whole length under the §3.1 throttle; an idle device skips the
+throttle, so the next upload is recognized and a match clears it.
+
 ---
 
 ## 4. State machine (server-derived, per device)
