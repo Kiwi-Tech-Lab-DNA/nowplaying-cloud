@@ -153,7 +153,7 @@ class DashboardController
         // Aggregates over the last 24h, one grouped pass.
         $agg = DeviceEvent::where('device_id', $device->id)
             ->where('created_at', '>=', $since)
-            ->selectRaw('type, count(*) as n, sum(ok) as oks, avg(latency_ms) as avg_ms')
+            ->selectRaw('type, count(*) as n, sum(case when ok then 1 else 0 end) as oks, avg(latency_ms) as avg_ms')
             ->groupBy('type')->get()->keyBy('type');
 
         $stat = fn (string $type) => [
