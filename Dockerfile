@@ -22,7 +22,7 @@ COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --ignore-platform-reqs
 
 # ---- stage 3: runtime ------------------------------------------------------------
-FROM php:8.4-fpm-trixie
+FROM php:8.4.27-fpm-trixie
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         nginx supervisor curl unzip libpq-dev libzip-dev \
